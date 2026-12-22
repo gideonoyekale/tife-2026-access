@@ -11,10 +11,8 @@ import {
   getDoc,
   getDocs,
   setDoc,
-  updateDoc,
   writeBatch,
 } from 'firebase/firestore'
-import { deleteObject, getDownloadURL, ref, uploadString } from 'firebase/storage'
 import { initializeApp, deleteApp } from 'firebase/app'
 import { getAuth } from 'firebase/auth'
 import { getFirebase, readFirebaseConfig } from './firebaseApp'
@@ -170,11 +168,6 @@ export const firebaseStore = {
     batch.set(doc(db, 'codes', code), { guestId: id })
     batch.set(doc(db, 'phones', guest.phoneKey), { guestId: id })
     await batch.commit()
-    if (guest.photoUrl?.startsWith('data:')) {
-      const photoUrl = await this.uploadPhoto(id, guest.photoUrl)
-      await updateDoc(doc(db, 'guests', id), { photoUrl })
-      record.photoUrl = photoUrl
-    }
     return { id, ...record }
   },
 
@@ -182,20 +175,14 @@ export const firebaseStore = {
     const { db } = fb()
     const current = await this.getGuest(id)
     if (!current) throw new Error('Guest not found.')
-    const guest = sanitizeGuestInput({ ...current, ...input, photoUrl: input.photoUrl ?? current.photoUrl })
+    const guest = sanitizeGuestInput({ ...current, ...input })
     const error = validateGuest(guest)
     if (error) throw new Error(error)
     await assertUniquePhone(db, guest.phoneKey, id)
 
-    let photoUrl = guest.photoUrl
-    if (photoUrl?.startsWith('data:')) {
-      photoUrl = await this.uploadPhoto(id, photoUrl)
-    }
-
     const batch = writeBatch(db)
     batch.update(doc(db, 'guests', id), {
       ...guest,
-      photoUrl,
       code: current.code,
       updatedAt: Date.now(),
     })
@@ -204,7 +191,7 @@ export const firebaseStore = {
       batch.set(doc(db, 'phones', guest.phoneKey), { guestId: id })
     }
     await batch.commit()
-    return { ...current, ...guest, photoUrl, code: current.code }
+    return { ...current, ...guest, code: current.code }
   },
 
   async setCardGiven(id, accessCardGiven) {
@@ -213,7 +200,7 @@ export const firebaseStore = {
   },
 
   async deleteGuests(ids) {
-    const { db, storage } = fb()
+    const { db } = fb()
     for (const id of ids) {
       const guest = await this.getGuest(id)
       if (!guest) continue
@@ -222,19 +209,6 @@ export const firebaseStore = {
       batch.delete(doc(db, 'codes', guest.code))
       if (guest.phoneKey) batch.delete(doc(db, 'phones', guest.phoneKey))
       await batch.commit()
-      if (guest.photoUrl?.includes('firebasestorage')) {
-        await deleteObject(ref(storage, `photos/${id}.jpg`)).catch(() => {})
-      }
-    }
-  },
-
-  async uploadPhoto(guestId, dataUrl) {
-    try {
-      const fileRef = ref(fb().storage, `photos/${guestId}.jpg`)
-      await uploadString(fileRef, dataUrl, 'data_url')
-      return getDownloadURL(fileRef)
-    } catch {
-      return dataUrl
     }
   },
 }

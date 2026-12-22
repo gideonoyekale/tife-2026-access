@@ -314,19 +314,6 @@ footer {
   flex: none;
 }
 
-.access-card__photo img,
-.photo-preview {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.photo-preview {
-  width: 96px;
-  height: 96px;
-  border-radius: 16px;
-}
-
 .access-card__code {
   justify-content: space-between;
   margin-top: 1.1rem;

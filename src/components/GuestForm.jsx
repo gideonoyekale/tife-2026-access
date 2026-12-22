@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { emptyGuest } from '../lib/guestModel'
-import { compressImage } from '../lib/image'
 
 export default function GuestForm({ initial, onSubmit, onCancel, submitLabel = 'Save guest' }) {
   const [form, setForm] = useState({ ...emptyGuest(), ...initial })
@@ -13,13 +12,6 @@ export default function GuestForm({ initial, onSubmit, onCancel, submitLabel = '
       if (field === 'type' && value === 'individual') next.count = 1
       return next
     })
-  }
-
-  async function handlePhoto(event) {
-    const file = event.target.files?.[0]
-    if (!file) return
-    const photoUrl = await compressImage(file)
-    update('photoUrl', photoUrl)
   }
 
   async function handleSubmit(event) {
@@ -76,11 +68,6 @@ export default function GuestForm({ initial, onSubmit, onCancel, submitLabel = '
         />
         Physical access card given
       </label>
-      <label>
-        Photo
-        <input type="file" accept="image/*" onChange={handlePhoto} />
-      </label>
-      {form.photoUrl ? <img className="photo-preview" src={form.photoUrl} alt="Guest preview" /> : null}
       {initial?.code ? (
         <p className="muted">Access code {initial.code} stays the same and cannot be edited.</p>
       ) : null}

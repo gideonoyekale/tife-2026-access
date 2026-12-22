@@ -9,7 +9,6 @@ const emptyConfig = {
   apiKey: '',
   authDomain: '',
   projectId: '',
-  storageBucket: '',
   messagingSenderId: '',
   appId: '',
 }

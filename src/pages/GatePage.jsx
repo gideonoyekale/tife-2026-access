@@ -70,7 +70,7 @@ export default function GatePage() {
       {guest ? (
         <article className="panel guest-result">
           <div className="access-card__photo">
-            {guest.photoUrl ? <img src={guest.photoUrl} alt={guest.name} /> : <span>{guest.name.slice(0, 1)}</span>}
+            <span>{guest.name.slice(0, 1)}</span>
           </div>
           <div>
             <p className="eyebrow">{guest.type === 'group' ? `Group · ${guest.count} cards` : 'Individual'}</p>

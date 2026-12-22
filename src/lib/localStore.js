@@ -162,7 +162,7 @@ export const localStore = {
     const index = db.guests.findIndex((guest) => guest.id === id)
     if (index < 0) throw new Error('Guest not found.')
     const current = db.guests[index]
-    const guest = sanitizeGuestInput({ ...current, ...input, photoUrl: input.photoUrl ?? current.photoUrl })
+    const guest = sanitizeGuestInput({ ...current, ...input })
     const error = validateGuest(guest)
     if (error) throw new Error(error)
     assertUniquePhone(db.guests, guest.phoneKey, id)
@@ -185,9 +185,5 @@ export const localStore = {
     const remove = new Set(ids)
     db.guests = db.guests.filter((guest) => !remove.has(guest.id))
     writeDb(db)
-  },
-
-  async uploadPhoto(_guestId, dataUrl) {
-    return dataUrl
   },
 }

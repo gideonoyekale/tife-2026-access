@@ -19,11 +19,12 @@ Local preview accounts from earlier testing do not exist in Firebase.
 
 - Authentication: Email/Password
 - Firestore rules: `firestore.rules`
-- Storage rules: `storage.rules`
+
+Guest photos and Firebase Storage are not used.
 
 ## Guest Excel columns
 
-`name, phone, location, photo, type, count, accessCardGiven`
+`name, phone, location, type, count, accessCardGiven`
 
 - `type`: `individual` or `group`
 - `count`: `1` for individuals; number of cards for a group leader
@@ -31,14 +32,7 @@ Local preview accounts from earlier testing do not exist in Firebase.
 
 ## Hosting
 
-GitHub Pages: push to `main` and enable Pages with GitHub Actions.
-
-Firebase Hosting:
-
-```bash
-npm run build
-npx firebase deploy
-```
+GitHub Pages: https://gideon-mobihealth.github.io/tife-2026-access/
 
 ## Day-of flow
 
