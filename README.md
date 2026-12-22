@@ -32,7 +32,7 @@ Guest photos and Firebase Storage are not used.
 
 ## Hosting
 
-GitHub Pages: https://gideon-mobihealth.github.io/tife-2026-access/
+GitHub Pages: https://gideonoyekale.github.io/tife-2026-access/
 
 ## Day-of flow
 
