@@ -1,6 +1,6 @@
 import { LOCAL_DB_KEY, LOCAL_SESSION_KEY } from './constants'
 import { randomCode } from './codes'
-import { sanitizeGuestInput, validateGuest } from './guestModel'
+import { canCollectDigital, normalizeGuest, resolveAccessType, sanitizeGuestInput, validateGuest } from './guestModel'
 import { normalizePhone } from './phones'
 
 function emptyDb() {
@@ -123,20 +123,22 @@ export const localStore = {
   },
 
   async listGuests() {
-    return readDb().guests.sort((a, b) => a.name.localeCompare(b.name))
+    return readDb()
+      .guests.map((guest) => normalizeGuest(guest))
+      .sort((a, b) => a.name.localeCompare(b.name))
   },
 
   async getGuest(id) {
-    return readDb().guests.find((guest) => guest.id === id) || null
+    return normalizeGuest(readDb().guests.find((guest) => guest.id === id) || null)
   },
 
   async findByCode(code) {
-    return readDb().guests.find((guest) => guest.code === code) || null
+    return normalizeGuest(readDb().guests.find((guest) => guest.code === code) || null)
   },
 
   async findByPhone(phone) {
     const key = normalizePhone(phone)
-    return readDb().guests.find((guest) => guest.phoneKey === key) || null
+    return normalizeGuest(readDb().guests.find((guest) => guest.phoneKey === key) || null)
   },
 
   async createGuest(input) {
@@ -154,7 +156,7 @@ export const localStore = {
     }
     db.guests.push(record)
     writeDb(db)
-    return record
+    return normalizeGuest(record)
   },
 
   async updateGuest(id, input) {
@@ -173,11 +175,30 @@ export const localStore = {
       updatedAt: Date.now(),
     }
     writeDb(db)
-    return db.guests[index]
+    return normalizeGuest(db.guests[index])
+  },
+
+  async setAccessType(id, accessType) {
+    const current = await this.getGuest(id)
+    if (!current) throw new Error('Guest not found.')
+    const next = resolveAccessType({ accessType })
+    const digitalIssued =
+      next === 'digital' ? true : next === 'none' ? false : Boolean(current.digitalIssued) || current.accessType === 'digital'
+    return this.updateGuest(id, { ...current, accessType: next, digitalIssued })
   },
 
   async setCardGiven(id, accessCardGiven) {
-    return this.updateGuest(id, { ...(await this.getGuest(id)), accessCardGiven })
+    return this.setAccessType(id, accessCardGiven ? 'physical' : 'none')
+  },
+
+  async collectDigital(id) {
+    const current = await this.getGuest(id)
+    if (!current) throw new Error('Guest not found.')
+    if (!canCollectDigital(current)) {
+      throw new Error('Physical card already given. This online pass is closed.')
+    }
+    if (current.accessType === 'digital') return current
+    return this.setAccessType(id, 'digital')
   },
 
   async deleteGuests(ids) {

@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { emptyGuest } from '../lib/guestModel'
+import Button from './Button'
+import { emptyGuest, resolveAccessType } from '../lib/guestModel'
 
 export default function GuestForm({ initial, onSubmit, onCancel, submitLabel = 'Save guest' }) {
-  const [form, setForm] = useState({ ...emptyGuest(), ...initial })
+  const [form, setForm] = useState({ ...emptyGuest(), ...initial, accessType: resolveAccessType(initial || emptyGuest()) })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -60,26 +61,26 @@ export default function GuestForm({ initial, onSubmit, onCancel, submitLabel = '
           />
         </label>
       </div>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={Boolean(form.accessCardGiven)}
-          onChange={(e) => update('accessCardGiven', e.target.checked)}
-        />
-        Physical access card given
+      <label>
+        Access status
+        <select value={form.accessType} onChange={(e) => update('accessType', e.target.value)}>
+          <option value="none">None</option>
+          <option value="digital">Digital</option>
+          <option value="physical">Physical</option>
+        </select>
       </label>
       {initial?.code ? (
         <p className="muted">Access code {initial.code} stays the same and cannot be edited.</p>
       ) : null}
       {error ? <p className="error">{error}</p> : null}
       <div className="row">
-        <button type="submit" disabled={saving}>
-          {saving ? 'Saving…' : submitLabel}
-        </button>
+        <Button type="submit" loading={saving} loadingLabel="Saving…">
+          {submitLabel}
+        </Button>
         {onCancel ? (
-          <button type="button" className="ghost" onClick={onCancel}>
+          <Button type="button" className="ghost" onClick={onCancel} disabled={saving}>
             Cancel
-          </button>
+          </Button>
         ) : null}
       </div>
     </form>

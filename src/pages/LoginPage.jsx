@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import Button from '../components/Button'
+import Spinner from '../components/Spinner'
 import { getStore } from '../lib/store'
 import { useAuth } from '../context/AuthContext'
 
@@ -7,6 +9,7 @@ export default function LoginPage() {
   const { login, createFirstAdmin, user, isAdmin } = useAuth()
   const navigate = useNavigate()
   const [needsSetup, setNeedsSetup] = useState(false)
+  const [checkingSetup, setCheckingSetup] = useState(true)
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [error, setError] = useState('')
   const [signedIn, setSignedIn] = useState(null)
@@ -17,6 +20,7 @@ export default function LoginPage() {
       .getSetupState()
       .then((state) => setNeedsSetup(!state.setupComplete))
       .catch((err) => setError(err.message))
+      .finally(() => setCheckingSetup(false))
   }, [])
 
   useEffect(() => {
@@ -57,6 +61,14 @@ export default function LoginPage() {
     )
   }
 
+  if (checkingSetup) {
+    return (
+      <section className="narrow panel">
+        <Spinner label="Checking staff access…" />
+      </section>
+    )
+  }
+
   return (
     <section className="narrow panel">
       <h1>{needsSetup ? 'Create the first admin' : 'Staff sign in'}</h1>
@@ -64,7 +76,12 @@ export default function LoginPage() {
         {needsSetup ? (
           <label>
             Name
-            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+            <input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+              disabled={submitting}
+            />
           </label>
         ) : null}
         <label>
@@ -74,6 +91,7 @@ export default function LoginPage() {
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
             required
+            disabled={submitting}
           />
         </label>
         <label>
@@ -83,10 +101,13 @@ export default function LoginPage() {
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
             required
+            disabled={submitting}
           />
         </label>
         {error ? <p className="error">{error}</p> : null}
-        <button type="submit">{needsSetup ? 'Create admin' : 'Sign in'}</button>
+        <Button type="submit" loading={submitting} loadingLabel={needsSetup ? 'Creating admin…' : 'Signing in…'}>
+          {needsSetup ? 'Create admin' : 'Sign in'}
+        </Button>
       </form>
     </section>
   )

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import Spinner from './Spinner'
 import { Html5Qrcode } from 'html5-qrcode'
 
 export default function QrScanner({ onScan }) {
   const started = useRef(false)
   const [error, setError] = useState('')
+  const [starting, setStarting] = useState(true)
 
   useEffect(() => {
     const scanner = new Html5Qrcode('qr-reader')
@@ -27,6 +29,9 @@ export default function QrScanner({ onScan }) {
       .catch(() => {
         if (!cancelled) setError('Camera not available. Type the 4-digit code instead.')
       })
+      .finally(() => {
+        if (!cancelled) setStarting(false)
+      })
 
     return () => {
       cancelled = true
@@ -44,6 +49,11 @@ export default function QrScanner({ onScan }) {
   return (
     <div>
       <div id="qr-reader" className="scanner" />
+      {starting ? (
+        <p className="muted scanner-note">
+          <Spinner label="Starting camera…" />
+        </p>
+      ) : null}
       {error ? <p className="muted scanner-note">{error}</p> : null}
     </div>
   )

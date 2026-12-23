@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AccessCard from '../components/AccessCard'
+import Button from '../components/Button'
 import { EVENT } from '../lib/constants'
 import { extractCode } from '../lib/codes'
+import { canCollectDigital } from '../lib/guestModel'
 import { getStore } from '../lib/store'
 import { useAuth } from '../context/AuthContext'
 
@@ -12,19 +14,31 @@ export default function HomePage() {
   const [query, setQuery] = useState('')
   const [guest, setGuest] = useState(null)
   const [error, setError] = useState('')
+  const [lookingUp, setLookingUp] = useState(false)
 
   async function lookup(event) {
     event.preventDefault()
     setError('')
     setGuest(null)
-    const store = getStore()
-    const code = extractCode(query)
-    const found = code ? await store.findByCode(code) : await store.findByPhone(query)
-    if (!found) {
-      setError('No guest matched that phone number or code.')
-      return
+    setLookingUp(true)
+    try {
+      const store = getStore()
+      const code = extractCode(query)
+      const found = code ? await store.findByCode(code) : await store.findByPhone(query)
+      if (!found) {
+        setError('No guest matched that phone number or code.')
+        return
+      }
+      if (!canCollectDigital(found)) {
+        setError('Physical card already given. Use the printed card at the gate.')
+        return
+      }
+      setGuest(await store.collectDigital(found.id))
+    } catch (err) {
+      setError(err.message || 'Could not look up that pass. Try again.')
+    } finally {
+      setLookingUp(false)
     }
-    setGuest(found)
   }
 
   return (
@@ -38,8 +52,11 @@ export default function HomePage() {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Phone number or 4-digit code"
           required
+          disabled={lookingUp}
         />
-        <button type="submit">Open pass</button>
+        <Button type="submit" loading={lookingUp} loadingLabel="Looking up…">
+          Open pass
+        </Button>
       </form>
       {error ? <p className="error">{error}</p> : null}
       {guest ? (

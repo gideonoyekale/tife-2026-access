@@ -11,13 +11,14 @@ import {
   getDoc,
   getDocs,
   setDoc,
+  updateDoc,
   writeBatch,
 } from 'firebase/firestore'
 import { initializeApp, deleteApp } from 'firebase/app'
 import { getAuth } from 'firebase/auth'
 import { getFirebase, readFirebaseConfig } from './firebaseApp'
 import { randomCode } from './codes'
-import { sanitizeGuestInput, validateGuest } from './guestModel'
+import { canCollectDigital, normalizeGuest, resolveAccessType, sanitizeGuestInput, validateGuest } from './guestModel'
 import { normalizePhone } from './phones'
 
 function fb() {
@@ -133,13 +134,13 @@ export const firebaseStore = {
   async listGuests() {
     const snap = await getDocs(collection(fb().db, 'guests'))
     return snap.docs
-      .map((item) => ({ id: item.id, ...item.data() }))
+      .map((item) => normalizeGuest({ id: item.id, ...item.data() }))
       .sort((a, b) => a.name.localeCompare(b.name))
   },
 
   async getGuest(id) {
     const snap = await getDoc(doc(fb().db, 'guests', id))
-    return snap.exists() ? { id: snap.id, ...snap.data() } : null
+    return snap.exists() ? normalizeGuest({ id: snap.id, ...snap.data() }) : null
   },
 
   async findByCode(code) {
@@ -194,9 +195,34 @@ export const firebaseStore = {
     return { ...current, ...guest, code: current.code }
   },
 
-  async setCardGiven(id, accessCardGiven) {
+  async setAccessType(id, accessType) {
     const current = await this.getGuest(id)
-    return this.updateGuest(id, { ...current, accessCardGiven })
+    if (!current) throw new Error('Guest not found.')
+    const next = resolveAccessType({ accessType })
+    const digitalIssued =
+      next === 'digital' ? true : next === 'none' ? false : Boolean(current.digitalIssued) || current.accessType === 'digital'
+    return this.updateGuest(id, { ...current, accessType: next, digitalIssued })
+  },
+
+  async setCardGiven(id, accessCardGiven) {
+    return this.setAccessType(id, accessCardGiven ? 'physical' : 'none')
+  },
+
+  async collectDigital(id) {
+    const { db } = fb()
+    const current = await this.getGuest(id)
+    if (!current) throw new Error('Guest not found.')
+    if (!canCollectDigital(current)) {
+      throw new Error('Physical card already given. This online pass is closed.')
+    }
+    if (current.accessType === 'digital') return current
+    await updateDoc(doc(db, 'guests', id), {
+      accessType: 'digital',
+      accessCardGiven: false,
+      digitalIssued: true,
+      updatedAt: Date.now(),
+    })
+    return this.getGuest(id)
   },
 
   async deleteGuests(ids) {

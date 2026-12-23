@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Logo from './Logo'
 import { EVENT } from '../lib/constants'
+import { resolveAccessType } from '../lib/guestModel'
 import { qrDataUrl } from '../lib/passExport'
 
 export default function AccessCard({ guest, cardRef }) {
@@ -39,9 +40,15 @@ export default function AccessCard({ guest, cardRef }) {
           <span>Access code</span>
           <strong>{guest.code}</strong>
         </div>
-        {qr ? <img src={qr} alt={`QR code for ${guest.name}`} /> : <div className="qr-placeholder" />}
+        {qr ? (
+          <img src={qr} alt={`QR code for ${guest.name}`} />
+        ) : (
+          <div className="qr-placeholder" aria-label="Loading QR code">
+            <span className="spinner" aria-hidden="true" />
+          </div>
+        )}
       </div>
-      {guest.accessCardGiven ? (
+      {resolveAccessType(guest) === 'physical' ? (
         <p className="banner banner--warn">Physical card already given. This online code is closed.</p>
       ) : (
         <p className="banner">Show this pass at the gate to collect the physical card.</p>

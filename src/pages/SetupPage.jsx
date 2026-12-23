@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Button from '../components/Button'
 import Logo from '../components/Logo'
 import { EVENT } from '../lib/constants'
 import { saveFirebaseConfig } from '../lib/firebaseApp'
@@ -17,10 +18,17 @@ export default function SetupPage() {
   const { refreshMode } = useAuth()
   const [config, setConfig] = useState(emptyConfig)
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [startingLocal, setStartingLocal] = useState(false)
 
   async function startLocal() {
-    setMode('local')
-    await refreshMode('local')
+    setStartingLocal(true)
+    try {
+      setMode('local')
+      await refreshMode('local')
+    } finally {
+      setStartingLocal(false)
+    }
   }
 
   async function startFirebase(event) {
@@ -30,6 +38,7 @@ export default function SetupPage() {
       setError('Paste the Firebase apiKey, projectId, and appId.')
       return
     }
+    setSaving(true)
     saveFirebaseConfig(config)
     setMode('firebase')
     window.location.reload()
@@ -53,19 +62,22 @@ export default function SetupPage() {
                 <input
                   value={config[key]}
                   onChange={(e) => setConfig((current) => ({ ...current, [key]: e.target.value.trim() }))}
+                  disabled={saving || startingLocal}
                 />
               </label>
             ))}
             {error ? <p className="error">{error}</p> : null}
-            <button type="submit">Save Firebase config</button>
+            <Button type="submit" loading={saving} loadingLabel="Saving…" disabled={startingLocal}>
+              Save Firebase config
+            </Button>
           </form>
         </section>
         <section className="panel">
           <h2>Preview on this device</h2>
           <p>Local preview keeps guests in this browser only. Use Firebase before the wedding day.</p>
-          <button type="button" onClick={startLocal}>
+          <Button type="button" onClick={startLocal} loading={startingLocal} loadingLabel="Starting…" disabled={saving}>
             Continue locally
-          </button>
+          </Button>
         </section>
       </div>
     </div>

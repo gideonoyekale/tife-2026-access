@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import AccessCard from '../components/AccessCard'
+import Button from '../components/Button'
+import Spinner from '../components/Spinner'
 import { extractCode } from '../lib/codes'
+import { canCollectDigital } from '../lib/guestModel'
 import { copyPassText, downloadPassCard, downloadQr } from '../lib/passExport'
 import { getStore } from '../lib/store'
 
@@ -9,49 +12,102 @@ export default function PassPage() {
   const [params] = useSearchParams()
   const [guest, setGuest] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [closed, setClosed] = useState(false)
   const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState('')
   const cardRef = useRef(null)
   const code = extractCode(params.get('code') || '')
 
   useEffect(() => {
     if (!code) {
+      setGuest(null)
       setLoading(false)
       return
     }
-    getStore()
+    setLoading(true)
+    setGuest(null)
+    setClosed(false)
+    const store = getStore()
+    store
       .findByCode(code)
-      .then(setGuest)
+      .then(async (found) => {
+        if (!found) {
+          setGuest(null)
+          return
+        }
+        if (!canCollectDigital(found)) {
+          setClosed(true)
+          setGuest(found)
+          return
+        }
+        setGuest(await store.collectDigital(found.id))
+      })
+      .catch((err) => setMessage(err.message || 'Could not open that pass.'))
       .finally(() => setLoading(false))
   }, [code])
 
+  async function runAction(name, action) {
+    setBusy(name)
+    setMessage('')
+    try {
+      await action()
+    } catch {
+      setMessage('Could not complete that action. Try again.')
+    } finally {
+      setBusy('')
+    }
+  }
+
   if (!code) return <p className="error">This pass link is missing a code.</p>
-  if (loading) return <p className="muted">Loading pass…</p>
-  if (!guest) return <p className="error">No pass matched that code.</p>
+  if (loading) return <Spinner label="Loading pass…" />
+  if (!guest) return <p className="error">{message || 'No pass matched that code.'}</p>
+  if (closed) {
+    return (
+      <section className="hero-page">
+        <AccessCard guest={guest} cardRef={cardRef} />
+        <p className="error">Physical card already given. This online pass is closed.</p>
+      </section>
+    )
+  }
 
   return (
     <section className="hero-page">
       <AccessCard guest={guest} cardRef={cardRef} />
       <div className="row wrap">
-        <button type="button" onClick={() => downloadPassCard(cardRef.current, guest)}>
+        <Button
+          type="button"
+          loading={busy === 'card'}
+          loadingLabel="Preparing card…"
+          disabled={Boolean(busy)}
+          onClick={() => runAction('card', () => downloadPassCard(cardRef.current, guest))}
+        >
           Download card
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           className="ghost"
-          onClick={async () => {
-            try {
+          loading={busy === 'copy'}
+          loadingLabel="Copying…"
+          disabled={Boolean(busy)}
+          onClick={() =>
+            runAction('copy', async () => {
               await copyPassText(guest)
               setMessage('Pass copied as text.')
-            } catch {
-              setMessage('Could not copy the pass. Try again.')
-            }
-          }}
+            })
+          }
         >
           Copy as text
-        </button>
-        <button type="button" className="ghost" onClick={() => downloadQr(guest)}>
+        </Button>
+        <Button
+          type="button"
+          className="ghost"
+          loading={busy === 'qr'}
+          loadingLabel="Preparing QR…"
+          disabled={Boolean(busy)}
+          onClick={() => runAction('qr', () => downloadQr(guest))}
+        >
           Download QR
-        </button>
+        </Button>
       </div>
       {message ? <p className="muted">{message}</p> : null}
     </section>

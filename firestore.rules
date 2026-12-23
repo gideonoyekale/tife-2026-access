@@ -28,10 +28,26 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    function currentAccess(data) {
+      return data.keys().hasAll(['accessType'])
+        ? data.accessType
+        : (data.accessCardGiven == true ? 'physical' : 'none');
+    }
+
+    function collectingDigital() {
+      return currentAccess(resource.data) != 'physical'
+        && request.resource.data.accessType == 'digital'
+        && request.resource.data.accessCardGiven == false
+        && request.resource.data.digitalIssued == true
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['accessType', 'accessCardGiven', 'digitalIssued', 'updatedAt']);
+    }
+
     match /guests/{id} {
       allow get: if true;
       allow list: if isStaff();
-      allow create, update: if isStaff();
+      allow create: if isStaff();
+      allow update: if isStaff() || collectingDigital();
       allow delete: if isAdmin();
     }
 

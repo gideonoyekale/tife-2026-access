@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import Spinner from './components/Spinner'
 import Shell from './components/Shell'
 import { useAuth } from './context/AuthContext'
 import AnalyticsPage from './pages/AnalyticsPage'
@@ -13,7 +14,7 @@ import WelcomePage from './pages/WelcomePage'
 
 function Guard({ children, adminOnly = false }) {
   const { user, ready, isAdmin } = useAuth()
-  if (!ready) return <p className="muted">Loading…</p>
+  if (!ready) return <Spinner label="Loading…" />
   if (!user) return <Navigate to="/" replace />
   if (adminOnly && !isAdmin) return <Navigate to="/gate" replace />
   return children
@@ -30,7 +31,13 @@ function RootPage() {
 export default function App() {
   const { ready, mode } = useAuth()
 
-  if (!ready) return <div className="setup">Loading TiFe '26…</div>
+  if (!ready) {
+    return (
+      <div className="setup">
+        <Spinner label="Loading TiFe '26…" />
+      </div>
+    )
+  }
   if (!mode) return <SetupPage />
 
   return (
