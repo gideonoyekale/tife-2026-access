@@ -5,7 +5,7 @@ import GuestForm from '../components/GuestForm'
 import Spinner from '../components/Spinner'
 import { downloadGuestList, downloadGuestTemplate, parseGuestWorkbook } from '../lib/excel'
 import { ACCESS_TYPES, accessTypeLabel, expectedGuests, guestsWithAccess, resolveAccessType } from '../lib/guestModel'
-import { copyPassText, downloadPassCard, downloadQr } from '../lib/passExport'
+import { copyPassText, downloadPassCard, downloadQr, sharePassToWhatsApp } from '../lib/passExport'
 import { getStore } from '../lib/store'
 import { useAuth } from '../context/AuthContext'
 
@@ -26,7 +26,11 @@ export default function GuestsPage() {
   const [deleting, setDeleting] = useState(false)
   const [togglingId, setTogglingId] = useState('')
   const [busy, setBusy] = useState('')
+  const [sharingId, setSharingId] = useState('')
+  const [shareGuest, setShareGuest] = useState(null)
+  const [whatsappUrl, setWhatsappUrl] = useState('')
   const cardRef = useRef(null)
+  const shareRef = useRef(null)
 
   async function reload() {
     setGuests(await getStore().listGuests())
@@ -163,12 +167,61 @@ export default function GuestsPage() {
     setBusy(name)
     try {
       await action()
-    } catch {
-      setError('Could not complete that action. Try again.')
+    } catch (err) {
+      if (err?.name !== 'AbortError') setError('Could not complete that action. Try again.')
     } finally {
       setBusy('')
     }
   }
+
+  async function markSharedDigital(guest) {
+    if (resolveAccessType(guest) !== 'none') return
+    await getStore().setAccessType(guest.id, 'digital')
+    await reload()
+  }
+
+  async function startWhatsAppShare(guest) {
+    setError('')
+    setMessage('')
+    setWhatsappUrl('')
+    setSharingId(guest.id)
+    setShareGuest(guest)
+  }
+
+  useEffect(() => {
+    if (!shareGuest) return undefined
+    let cancelled = false
+    async function run() {
+      const started = Date.now()
+      while (!shareRef.current?.querySelector('img[alt^="QR code"]')) {
+        if (Date.now() - started > 4000) throw new Error('Could not prepare the access card.')
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+      if (cancelled) return
+      const result = await sharePassToWhatsApp(shareRef.current.querySelector('.access-card'), shareGuest)
+      if (result === 'cancelled') return
+      await markSharedDigital(shareGuest)
+      if (result?.status === 'ready') {
+        setWhatsappUrl(result.url)
+        setMessage(`Card image downloaded for ${shareGuest.name}. Open WhatsApp and attach the image.`)
+      } else {
+        setMessage(`Pass shared with ${shareGuest.name}.`)
+      }
+    }
+    run()
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setError(err.message || 'Could not share that pass.')
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setShareGuest(null)
+          setSharingId('')
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [shareGuest])
 
   return (
     <section>
@@ -239,6 +292,13 @@ export default function GuestsPage() {
       ) : null}
 
       {message ? <p className="muted">{message}</p> : null}
+      {whatsappUrl ? (
+        <p>
+          <a className="button" href={whatsappUrl} target="_blank" rel="noreferrer">
+            Open WhatsApp
+          </a>
+        </p>
+      ) : null}
       {error ? <p className="error">{error}</p> : null}
 
       {loading ? (
@@ -317,6 +377,18 @@ export default function GuestsPage() {
                     <Button type="button" className="ghost" onClick={() => setPreview(guest)}>
                       Pass
                     </Button>
+                    {resolveAccessType(guest) !== 'physical' ? (
+                      <Button
+                        type="button"
+                        className="ghost"
+                        loading={sharingId === guest.id}
+                        loadingLabel="Sharing…"
+                        disabled={Boolean(sharingId) || deleting}
+                        onClick={() => startWhatsAppShare(guest)}
+                      >
+                        WhatsApp
+                      </Button>
+                    ) : null}
                   </td>
                 </tr>
               ))}
@@ -348,8 +420,37 @@ export default function GuestsPage() {
           <div className="panel">
             <AccessCard guest={preview} cardRef={cardRef} />
             <div className="row wrap">
+              {resolveAccessType(preview) !== 'physical' ? (
+                <Button
+                  type="button"
+                  loading={busy === 'whatsapp'}
+                  loadingLabel="Preparing WhatsApp…"
+                  disabled={Boolean(busy)}
+                  onClick={() =>
+                    runPreviewAction('whatsapp', async () => {
+                      const result = await sharePassToWhatsApp(cardRef.current, preview)
+                      if (result === 'cancelled') return
+                      await markSharedDigital(preview)
+                      setPreview((current) =>
+                        current && resolveAccessType(current) === 'none'
+                          ? { ...current, accessType: 'digital', digitalIssued: true }
+                          : current,
+                      )
+                      if (result?.status === 'ready') {
+                        setWhatsappUrl(result.url)
+                        setMessage('Card image downloaded. Open WhatsApp and attach the image.')
+                      } else {
+                        setMessage('Pass shared.')
+                      }
+                    })
+                  }
+                >
+                  Share on WhatsApp
+                </Button>
+              ) : null}
               <Button
                 type="button"
+                className="ghost"
                 loading={busy === 'card'}
                 loadingLabel="Preparing card…"
                 disabled={Boolean(busy)}
@@ -387,6 +488,12 @@ export default function GuestsPage() {
               </Button>
             </div>
           </div>
+        </div>
+      ) : null}
+
+      {shareGuest ? (
+        <div className="pass-export-host" ref={shareRef} aria-hidden="true">
+          <AccessCard guest={shareGuest} />
         </div>
       ) : null}
     </section>

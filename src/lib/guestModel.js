@@ -1,3 +1,4 @@
+import { passUrl } from './codes'
 import { normalizePhone } from './phones'
 
 export const ACCESS_TYPES = ['none', 'digital', 'physical']
@@ -102,6 +103,25 @@ export function guestPassText(guest) {
     `Type: ${guest.type === 'group' ? 'Group' : 'Individual'}`,
     `Count: ${guest.count}`,
     `Code: ${guest.code}`,
+  ].join('\n')
+}
+
+export function whatsappCaption(guest) {
+  const handover =
+    guest.type === 'group'
+      ? `At the venue, show this card or tell the gate staff your code. They will give you ${guest.count} physical cards for your group.`
+      : 'At the venue, show this card or tell the gate staff your code. They will give you your physical access card.'
+  return [
+    `Hello ${guest.name},`,
+    '',
+    "This is your temporary TiFe '26 digital access card. You are receiving this because your physical card could not be given to you before the day.",
+    '',
+    `Access code: ${guest.code}`,
+    '',
+    handover,
+    'Once the physical card is given, this online pass stops working, and the physical card is the one you use.',
+    '',
+    `Open your pass: ${passUrl(guest.code)}`,
   ].join('\n')
 }
 

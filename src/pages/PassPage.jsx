@@ -5,7 +5,7 @@ import Button from '../components/Button'
 import Spinner from '../components/Spinner'
 import { extractCode } from '../lib/codes'
 import { canCollectDigital } from '../lib/guestModel'
-import { copyPassText, downloadPassCard, downloadQr } from '../lib/passExport'
+import { copyPassText, downloadPassCard, downloadQr, sharePassToWhatsApp } from '../lib/passExport'
 import { getStore } from '../lib/store'
 
 export default function PassPage() {
@@ -15,6 +15,7 @@ export default function PassPage() {
   const [closed, setClosed] = useState(false)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState('')
+  const [whatsappUrl, setWhatsappUrl] = useState('')
   const cardRef = useRef(null)
   const code = extractCode(params.get('code') || '')
 
@@ -51,8 +52,8 @@ export default function PassPage() {
     setMessage('')
     try {
       await action()
-    } catch {
-      setMessage('Could not complete that action. Try again.')
+    } catch (err) {
+      if (err?.name !== 'AbortError') setMessage('Could not complete that action. Try again.')
     } finally {
       setBusy('')
     }
@@ -76,6 +77,26 @@ export default function PassPage() {
       <div className="row wrap">
         <Button
           type="button"
+          loading={busy === 'whatsapp'}
+          loadingLabel="Preparing WhatsApp…"
+          disabled={Boolean(busy)}
+          onClick={() =>
+            runAction('whatsapp', async () => {
+              setWhatsappUrl('')
+              const result = await sharePassToWhatsApp(cardRef.current, guest)
+              if (result?.status === 'ready') {
+                setWhatsappUrl(result.url)
+                setMessage('Card image downloaded. Open WhatsApp and attach the image.')
+              }
+              if (result === 'shared') setMessage('Pass shared.')
+            })
+          }
+        >
+          Share on WhatsApp
+        </Button>
+        <Button
+          type="button"
+          className="ghost"
           loading={busy === 'card'}
           loadingLabel="Preparing card…"
           disabled={Boolean(busy)}
@@ -110,6 +131,13 @@ export default function PassPage() {
         </Button>
       </div>
       {message ? <p className="muted">{message}</p> : null}
+      {whatsappUrl ? (
+        <p>
+          <a className="button" href={whatsappUrl} target="_blank" rel="noreferrer">
+            Open WhatsApp
+          </a>
+        </p>
+      ) : null}
     </section>
   )
 }

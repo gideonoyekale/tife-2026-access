@@ -40,7 +40,7 @@ GitHub Pages: https://gideonoyekale.github.io/tife-2026-access/
 ## Day-of flow
 
 1. Guests with status **none** still need a digital pass or a physical card.
-2. A guest without a physical card opens the pass with phone or code. That marks them **digital**.
+2. A guest without a physical card opens the pass with phone or code, or staff send the card on WhatsApp. That marks them **digital**.
 3. Gate staff scan the QR or type the 4-digit code.
 4. Staff give the physical card, or all group cards to the leader.
 5. The record moves to **physical**, and the online code stops working.

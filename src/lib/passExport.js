@@ -1,7 +1,8 @@
 import QRCode from 'qrcode'
 import html2canvas from 'html2canvas'
-import { downloadDataUrl, slugify } from './image'
-import { guestPassText } from './guestModel'
+import { downloadBlob, downloadDataUrl, slugify } from './image'
+import { guestPassText, whatsappCaption } from './guestModel'
+import { whatsappPhone } from './phones'
 import { passUrl } from './codes'
 
 export async function qrDataUrl(code) {
@@ -33,11 +34,64 @@ export async function copyPassText(guest) {
   copyWithTextarea(guestPassText(guest))
 }
 
-export async function downloadPassCard(element, guest) {
-  const canvas = await html2canvas(element, {
-    backgroundColor: '#F7F0E4',
-    scale: 2,
-    useCORS: true,
+function canvasToBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob)
+      else reject(new Error('Could not prepare the access card image.'))
+    }, 'image/png')
   })
-  downloadDataUrl(canvas.toDataURL('image/png'), `${slugify(guest.name)}-access-card.png`)
+}
+
+async function renderPassCard(element) {
+  const host = document.createElement('div')
+  host.className = 'pass-export-host'
+  const clone = element.cloneNode(true)
+  clone.classList.add('is-export')
+  host.appendChild(clone)
+  document.body.appendChild(host)
+  try {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    return await html2canvas(clone, {
+      backgroundColor: '#F7F0E4',
+      scale: 2,
+      useCORS: true,
+      width: 420,
+      windowWidth: 1200,
+    })
+  } finally {
+    host.remove()
+  }
+}
+
+export async function passCardFile(element, guest) {
+  const canvas = await renderPassCard(element)
+  const blob = await canvasToBlob(canvas)
+  return new File([blob], `${slugify(guest.name)}-access-card.png`, { type: 'image/png' })
+}
+
+export async function downloadPassCard(element, guest) {
+  const file = await passCardFile(element, guest)
+  downloadBlob(file, file.name)
+}
+
+export async function sharePassToWhatsApp(element, guest) {
+  const file = await passCardFile(element, guest)
+  const text = whatsappCaption(guest)
+  const payload = { files: [file], text, title: "TiFe '26 Access Pass" }
+  if (navigator.canShare?.(payload)) {
+    try {
+      await navigator.share(payload)
+      return 'shared'
+    } catch (error) {
+      if (error?.name === 'AbortError') return 'cancelled'
+      throw error
+    }
+  }
+  downloadBlob(file, file.name)
+  const phone = whatsappPhone(guest.phone)
+  return {
+    status: 'ready',
+    url: `https://wa.me/${phone}?text=${encodeURIComponent(text)}`,
+  }
 }

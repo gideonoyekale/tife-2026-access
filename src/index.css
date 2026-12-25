@@ -280,6 +280,27 @@ footer {
   text-align: left;
 }
 
+.pass-export-host {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 420px;
+  pointer-events: none;
+}
+
+.access-card.is-export,
+.pass-export-host .access-card {
+  width: 420px;
+  max-width: none;
+  margin: 0;
+}
+
+.access-card.is-export .access-card__body,
+.pass-export-host .access-card__body {
+  flex-direction: row;
+  align-items: center;
+}
+
 .access-card__top,
 .access-card__body,
 .access-card__code,
